@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { supabase, BUCKET } from '../supabaseClient'
+import { dataClient, BUCKET } from '../dataClient'
 import { useAuth } from '../AuthContext'
 import ComplaintForm from '../components/ComplaintForm.jsx'
 import ComplaintList from '../components/ComplaintList.jsx'
@@ -78,7 +78,7 @@ export default function UserDashboard() {
   async function updateProfile() {
     try {
       setLoading(true)
-      const { error: updateError } = await supabase
+      const { error: updateError } = await dataClient
         .from('profiles')
         .update({
           name: editForm.name,
@@ -126,58 +126,16 @@ export default function UserDashboard() {
       const fileExt = file.name.split('.').pop()
       const fileName = `${user.id}-${Math.random()}.${fileExt}`
       
-      let uploadBucket = 'avatars'
-      let filePath = `${fileName}`
+      const files = dataClient.storage.from('avatars')
+      const { error: uploadError } = await files.upload(fileName, file)
+      if (uploadError) throw new Error(uploadError.message)
 
-      // 1. Try to create bucket if it doesn't exist
-      try {
-        await supabase.storage.createBucket('avatars', { public: true })
-      } catch (e) {
-        // Ignore creation error
-      }
-
-      // 2. Attempt upload to 'avatars' bucket
-      let { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file)
-
-      // 3. Fallback to default BUCKET if 'avatars' not found
-      if (uploadError && uploadError.message.includes('Bucket not found')) {
-        uploadBucket = BUCKET
-        filePath = `avatars/${fileName}` // Use a subfolder in the existing bucket
-        
-        const { error: fallbackError } = await supabase.storage
-          .from(uploadBucket)
-          .upload(filePath, file)
-        
-        if (fallbackError) {
-          if (fallbackError.message.includes('Bucket not found')) {
-            throw new Error(`Storage error: No usable bucket found. Please create a public bucket named '${BUCKET}' or 'avatars' in your Supabase Dashboard.`)
-          }
-          throw fallbackError
-        }
-        uploadError = null
-      }
-
-      if (uploadError) throw uploadError
-
-      // 4. Get public URL from the successful bucket
-      const { data: { publicUrl } } = supabase.storage
-        .from(uploadBucket)
-        .getPublicUrl(filePath)
-
-      // 5. Update profile
-      const { error: updateError } = await supabase
+      const { data: { publicUrl } } = files.getPublicUrl(fileName)
+      const { error: updateError } = await dataClient
         .from('profiles')
         .update({ avatar_url: publicUrl })
         .eq('id', user.id)
-
-      if (updateError) {
-        if (updateError.message.includes('column "avatar_url"')) {
-          throw new Error("Database error: 'avatar_url' column missing in 'profiles' table.")
-        }
-        throw updateError
-      }
+      if (updateError) throw new Error(updateError.message)
 
       setProfile(prev => ({ ...prev, avatar_url: publicUrl }))
       notify('Success', 'Profile photo updated!', 'success')
@@ -210,7 +168,7 @@ export default function UserDashboard() {
       if (!window.confirm('Are you sure you want to remove your profile photo?')) return
       setUploading(true)
       
-      const { error: updateError } = await supabase
+      const { error: updateError } = await dataClient
         .from('profiles')
         .update({ avatar_url: null })
         .eq('id', user.id)
@@ -234,7 +192,7 @@ export default function UserDashboard() {
   async function fetchCategories() {
     console.log('UserDashboard fetching categories...')
     try {
-      const { data, error } = await supabase.from('categories').select('name').order('name')
+      const { data, error } = await dataClient.from('categories').select('name').order('name')
       console.log('UserDashboard categories result:', { data, error })
       
       if (error) {
@@ -252,7 +210,7 @@ export default function UserDashboard() {
   async function fetchAll(background = false) {
     setError('')
     if (!background) setLoading(true)
-    const { data, error: err } = await supabase
+    const { data, error: err } = await dataClient
       .from('complaints')
       .select('*')
       .eq('user_id', user.id)
@@ -267,7 +225,7 @@ export default function UserDashboard() {
   }
 
   async function fetchProfile() {
-    const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+    const { data } = await dataClient.from('profiles').select('*').eq('id', user.id).single()
     setProfile(data || null)
   }
 
@@ -281,8 +239,8 @@ export default function UserDashboard() {
       fetchAll(true)
     }, 10000)
 
-    const channel = supabase.channel('complaints-user-dashboard')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'complaints', filter: `user_id=eq.${user.id}` }, payload => {
+    const channel = dataClient.channel('complaints-user-dashboard')
+      .on('complaint_changes', { event: '*', schema: 'public', table: 'complaints', filter: `user_id=eq.${user.id}` }, payload => {
         const { eventType: e, new: now, old } = payload
         
         if (e === 'INSERT') {
@@ -303,7 +261,7 @@ export default function UserDashboard() {
       })
       .subscribe()
     return () => { 
-      supabase.removeChannel(channel)
+      dataClient.removeChannel(channel)
       clearInterval(pollInterval)
     }
   }, [user?.id])

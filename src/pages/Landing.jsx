@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { supabase } from '../supabaseClient'
+import { dataClient } from '../dataClient'
 import { motion } from 'framer-motion'
 import { Sparkles, BrainCircuit, Zap, ShieldCheck, HeartHandshake, LayoutDashboard } from 'lucide-react'
 import { useAuth } from '../AuthContext'
@@ -11,11 +11,11 @@ export default function Landing() {
 
   useEffect(() => {
     const fetchStats = async () => {
-      if (!supabase) return
+      if (!dataClient) return
       
       try {
         // Try fetching via RPC first (bypass RLS)
-        const { data, error } = await supabase.rpc('complaint_stats')
+        const { data, error } = await dataClient.rpc('complaint_stats')
         
         if (error) throw error
 
@@ -30,7 +30,7 @@ export default function Landing() {
         
         // Fallback to direct select (might fail if RLS blocks anon)
         try {
-          const { count, error } = await supabase
+          const { count, error } = await dataClient
             .from('complaints')
             .select('*', { count: 'exact', head: true })
             .eq('status', 'Resolved')

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { supabase, hasSupabaseConfig } from '../supabaseClient'
+import { dataClient } from '../dataClient'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { User, Mail, Phone, Lock, Shield, Building2, ArrowLeft, CheckCircle2 } from 'lucide-react'
@@ -30,8 +30,7 @@ export default function Register() {
 
   useEffect(() => {
     async function fetchDepartments() {
-      if (!hasSupabaseConfig) return
-      const { data, error } = await supabase
+      const { data, error } = await dataClient
         .from('departments')
         .select('*')
         .order('name')
@@ -46,7 +45,6 @@ export default function Register() {
   async function signUp() {
     setError('')
     setInfo('')
-    if (!hasSupabaseConfig) { setError('Supabase not configured'); return }
     if (!name.trim()) { setError('Enter your full name'); return }
     if (!email.trim()) { setError('Enter your email'); return }
     if (!password) { setError('Enter a password'); return }
@@ -54,23 +52,12 @@ export default function Register() {
     if (!studentId.trim()) { setError('Enter your Student ID'); return }
     if (!agree) { setError('Please agree to the terms'); return }
     setLoading(true)
-    const { data, error: err } = await supabase.auth.signUp({ email, password })
+    const { error: err } = await dataClient.auth.signUp({
+      email, password, name, phone, student_id: studentId.trim().toUpperCase(), department
+    })
     if (err) setError(err.message)
     else {
-      const userId = data.user?.id
-      if (userId) {
-        const sid = studentId.trim().toUpperCase()
-        await supabase.from('profiles').upsert({ 
-          id: userId, 
-          name, 
-          phone, 
-          role: 'user', 
-          student_id: sid, 
-          department 
-        }, { onConflict: 'id' })
-      }
-      await supabase.auth.signOut()
-      setInfo('Account created. Please login. If email confirmation is enabled, verify your email first.')
+      setInfo('Account created. Please login.')
       setTimeout(() => navigate('/login'), 3000)
     }
     setLoading(false)

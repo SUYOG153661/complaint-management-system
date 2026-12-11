@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../supabaseClient'
+import { dataClient } from '../dataClient'
 import { useAuth } from '../AuthContext'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -34,7 +34,7 @@ export default function ComplaintList({ items: propItems, loading: propLoading, 
     if (propItems) return // Don't fetch if items are passed as props
     setError('')
     setInternalLoading(true)
-    const { data, error: err } = await supabase
+    const { data, error: err } = await dataClient
       .from('complaints')
       .select('*')
       .eq('user_id', user.id)
@@ -47,22 +47,22 @@ export default function ComplaintList({ items: propItems, loading: propLoading, 
   useEffect(() => {
     if (!user?.id || propItems) return
     fetchAll()
-    const channel = supabase.channel('complaints-user')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'complaints', filter: `user_id=eq.${user.id}` }, () => {
+    const channel = dataClient.channel('complaints-user')
+      .on('complaint_changes', { event: '*', schema: 'public', table: 'complaints', filter: `user_id=eq.${user.id}` }, () => {
         fetchAll()
       })
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    return () => { dataClient.removeChannel(channel) }
   }, [user?.id, propItems])
 
 
   async function updateItem(id, patch) {
-    const { error: err } = await supabase.from('complaints').update(patch).eq('id', id)
+    const { error: err } = await dataClient.from('complaints').update(patch).eq('id', id)
     if (err) setError(err.message)
   }
 
   async function deleteItem(id) {
-    const { error: err } = await supabase.from('complaints').delete().eq('id', id)
+    const { error: err } = await dataClient.from('complaints').delete().eq('id', id)
     if (err) setError(err.message)
   }
 

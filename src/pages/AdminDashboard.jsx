@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../supabaseClient'
+import { dataClient } from '../dataClient'
 import { useNavigate, Link } from 'react-router-dom'
 import { 
   Sparkles, BrainCircuit, BarChart3, TrendingUp, AlertTriangle, 
@@ -9,7 +9,6 @@ import {
 } from 'lucide-react'
 import { analyzeSentiment, summarizeComplaint, suggestRemark, predictCategory, suggestPriority, getAiResponse } from '../utils/ai'
 import { useAuth } from '../AuthContext'
-import { socket, hasSocketURL } from '../socket'
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, AreaChart, Area } from 'recharts'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -173,7 +172,7 @@ export default function AdminDashboard() {
     try {
       // Bulk update priority to High for all identified complaints
       const updates = targets.map(c => 
-        supabase.from('complaints').update({ priority: 'High' }).eq('id', c.id)
+        dataClient.from('complaints').update({ priority: 'High' }).eq('id', c.id)
       )
       
       await Promise.all(updates)
@@ -196,7 +195,7 @@ export default function AdminDashboard() {
     const name = newDepartment.trim()
     
     try {
-      const { error } = await supabase
+      const { error } = await dataClient
         .from('departments')
         .insert({ name })
       
@@ -212,7 +211,7 @@ export default function AdminDashboard() {
 
   async function deleteDepartment(id, name) {
     try {
-      const { error } = await supabase
+      const { error } = await dataClient
         .from('departments')
         .delete()
         .eq('id', id)
@@ -235,7 +234,7 @@ export default function AdminDashboard() {
     const name = newCategory.trim()
     
     try {
-      const { error } = await supabase
+      const { error } = await dataClient
         .from('categories')
         .insert({ name })
       
@@ -251,7 +250,7 @@ export default function AdminDashboard() {
 
   async function deleteCategory(id, name) {
     try {
-      const { error } = await supabase
+      const { error } = await dataClient
         .from('categories')
         .delete()
         .eq('id', id)
@@ -268,7 +267,7 @@ export default function AdminDashboard() {
   async function fetchCategories() {
     console.log('AdminDashboard fetching categories...')
     try {
-      const { data, error } = await supabase
+      const { data, error } = await dataClient
         .from('categories')
         .select('*')
         .order('name')
@@ -287,7 +286,7 @@ export default function AdminDashboard() {
   }
 
   async function fetchDepartments() {
-    const { data, error } = await supabase
+    const { data, error } = await dataClient
       .from('departments')
       .select('*')
       .order('name')
@@ -297,7 +296,7 @@ export default function AdminDashboard() {
   async function fetchAll(background = false) {
     setError('')
     if (!background) setLoading(true)
-    const { data, error: err } = await supabase
+    const { data, error: err } = await dataClient
       .from('complaints')
       .select('*, profiles(name, hostel, department)')
       .order('created_at', { ascending: false })
@@ -365,17 +364,17 @@ export default function AdminDashboard() {
   useEffect(() => {
     async function fetchStudents() {
       try {
-        const { count } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).neq('role', 'admin')
+        const { count } = await dataClient.from('profiles').select('*', { count: 'exact', head: true }).neq('role', 'admin')
         setStudentsCount(count ?? 0)
         
         // Try with avatar_url first, if fails try without
         let data
         try {
-          const result = await supabase.from('profiles').select('id, name, phone, student_id, department, hostel, role, avatar_url').neq('role', 'admin').order('name', { ascending: true })
+          const result = await dataClient.from('profiles').select('id, name, phone, student_id, department, hostel, role, avatar_url').neq('role', 'admin').order('name', { ascending: true })
           data = result.data
         } catch (err) {
           // If avatar_url doesn't exist yet, try without it
-          const result = await supabase.from('profiles').select('id, name, phone, student_id, department, hostel, role').neq('role', 'admin').order('name', { ascending: true })
+          const result = await dataClient.from('profiles').select('id, name, phone, student_id, department, hostel, role').neq('role', 'admin').order('name', { ascending: true })
           data = result.data
         }
         
@@ -391,8 +390,8 @@ export default function AdminDashboard() {
   }, [isAdmin])
 
   useEffect(() => {
-    const channel = supabase.channel('complaints-admin')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' }, payload => {
+    const channel = dataClient.channel('complaints-admin')
+      .on('complaint_changes', { event: '*', schema: 'public', table: 'complaints' }, payload => {
         const { eventType, new: now, old } = payload
         
         if (eventType === 'INSERT') {
@@ -411,11 +410,11 @@ export default function AdminDashboard() {
         }
       })
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    return () => { dataClient.removeChannel(channel) }
   }, [])
 
   async function updateStatus(id, status) {
-    const { error: err } = await supabase.from('complaints').update({ status }).eq('id', id)
+    const { error: err } = await dataClient.from('complaints').update({ status }).eq('id', id)
     if (err) setError(err.message)
     else {
       // Items are updated via real-time channel
@@ -425,7 +424,7 @@ export default function AdminDashboard() {
 
   async function addRemark(id) {
     const remark = remarks[id] || ''
-    const { error: err } = await supabase.from('complaints').update({ admin_remark: remark }).eq('id', id)
+    const { error: err } = await dataClient.from('complaints').update({ admin_remark: remark }).eq('id', id)
     if (err) setError(err.message)
     else {
       // Items are updated via real-time channel
@@ -434,7 +433,7 @@ export default function AdminDashboard() {
   }
   async function savePriority(id) {
     const val = assignments[id] || null
-    const { error: err } = await supabase.from('complaints').update({ priority: val || null }).eq('id', id)
+    const { error: err } = await dataClient.from('complaints').update({ priority: val || null }).eq('id', id)
     if (err) setError(err.message)
     else {
       // Items are updated via real-time channel
@@ -445,7 +444,7 @@ export default function AdminDashboard() {
     const updates = items.map(c => {
       const val = assignments[c.id] || null
       if ((c.priority || null) !== (val || null)) {
-        return supabase.from('complaints').update({ priority: val || null }).eq('id', c.id)
+        return dataClient.from('complaints').update({ priority: val || null }).eq('id', c.id)
       }
       return null
     }).filter(Boolean)
@@ -457,7 +456,7 @@ export default function AdminDashboard() {
   }
   async function saveStatus(id) {
     const val = statusUpdates[id] || 'Pending'
-    const { error: err } = await supabase.from('complaints').update({ status: val }).eq('id', id)
+    const { error: err } = await dataClient.from('complaints').update({ status: val }).eq('id', id)
     if (err) setError(err.message)
     else {
       // Items are updated via real-time channel
@@ -468,7 +467,7 @@ export default function AdminDashboard() {
     const updates = items.map(c => {
       const val = statusUpdates[c.id] || c.status
       if (c.status !== val) {
-        return supabase.from('complaints').update({ status: val }).eq('id', c.id)
+        return dataClient.from('complaints').update({ status: val }).eq('id', c.id)
       }
       return null
     }).filter(Boolean)
@@ -497,7 +496,7 @@ export default function AdminDashboard() {
     if (selectedIds.length === 0) return
     try {
       const updates = selectedIds.map(id => 
-        supabase.from('complaints').update({ status: newStatus }).eq('id', id)
+        dataClient.from('complaints').update({ status: newStatus }).eq('id', id)
       )
       await Promise.all(updates)
       notify('Bulk Update Complete', `Updated ${selectedIds.length} complaints to ${newStatus}`, 'success')
@@ -512,7 +511,7 @@ export default function AdminDashboard() {
     if (selectedIds.length === 0) return
     try {
       const updates = selectedIds.map(id => 
-        supabase.from('complaints').update({ priority: newPriority }).eq('id', id)
+        dataClient.from('complaints').update({ priority: newPriority }).eq('id', id)
       )
       await Promise.all(updates)
       notify('Bulk Update Complete', `Updated ${selectedIds.length} complaints to ${newPriority} priority`, 'success')
@@ -938,7 +937,7 @@ export default function AdminDashboard() {
               <button 
                 className="btn danger btn-sm"
                 onClick={() => {
-                  supabase.auth.signOut();
+                  dataClient.auth.signOut();
                   window.location.href = '/admin/login';
                 }}
               >
@@ -2416,7 +2415,7 @@ export default function AdminDashboard() {
                         </div>
                         <div className="card-controls">
                           {section === 'priority' ? (
-                            <select className="input" value={c.priority ?? ''} onChange={e => supabase.from('complaints').update({ priority: e.target.value }).eq('id', c.id)}>
+                            <select className="input" value={c.priority ?? ''} onChange={e => dataClient.from('complaints').update({ priority: e.target.value }).eq('id', c.id)}>
                               <option value="">Select Priority</option>
                               <option>Low</option>
                               <option>Medium</option>

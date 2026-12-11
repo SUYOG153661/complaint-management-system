@@ -10,7 +10,7 @@ import AdminDashboard from './pages/AdminDashboard.jsx'
 import ComplaintDetails from './pages/ComplaintDetails.jsx'
 import FAQ from './pages/FAQ.jsx'
 import { Sun, Moon, Wifi, WifiOff } from 'lucide-react'
-import { hasSupabaseConfig, supabase, checkSupabaseConnection } from './supabaseClient.js'
+import { checkDatabaseConnection } from './dataClient.js'
 import Toast from './components/Toast.jsx'
 import ChatBot from './components/ChatBot.jsx'
 import InstallApp from './components/InstallApp.jsx'
@@ -162,7 +162,7 @@ export default function App() {
 
   useEffect(() => {
     const checkConnections = async () => {
-      const db = await checkSupabaseConnection()
+      const db = await checkDatabaseConnection()
       setDbStatus(db.ok ? 'ok' : 'error')
       if (!db.ok) {
         console.error('Database connection failed:', db.message)
@@ -200,13 +200,6 @@ export default function App() {
       </AnimatePresence>
       <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
         <Nav theme={theme} toggleTheme={toggleTheme} dbStatus={dbStatus} socketStatus={socketStatus} />
-        {!hasSupabaseConfig && (
-          <div className="container">
-            <div className="card">
-              <div className="error">Supabase environment not configured. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.</div>
-            </div>
-          </div>
-        )}
         <main>
           <AnimatePresence mode="wait">
             <motion.div
