@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { supabase, hasSupabaseConfig } from '../supabaseClient'
+import { dataClient } from '../dataClient'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { ShieldCheck, ArrowLeft, Mail, Lock, Sparkles, User, Shield } from 'lucide-react'
@@ -24,15 +24,10 @@ export default function Login({ mode = 'student' }) {
   async function signIn() {
     setError('')
     setInfo('')
-    if (!hasSupabaseConfig) { setError('Supabase not configured'); return }
     setLoading(true)
-    const { data, error: err } = await supabase.auth.signInWithPassword({ email, password })
+    const { data, error: err } = await dataClient.auth.signInWithPassword({ email, password })
     
     if (err) {
-      const msg = (err.message || '').toLowerCase()
-      if (msg.includes('confirm') || msg.includes('verified')) {
-        setInfo('Email not confirmed. Click "Resend Verification Email" and verify from your inbox.')
-      }
       setError(err.message)
       setLoading(false)
       return
@@ -40,20 +35,20 @@ export default function Login({ mode = 'student' }) {
 
     const uid = data?.user?.id
     if (uid) {
-      const { data: prof } = await supabase.from('profiles').select('role').eq('id', uid).single()
+      const { data: prof } = await dataClient.from('profiles').select('role').eq('id', uid).single()
       
       if (mode === 'admin') {
         if (prof?.role === 'admin') {
           navigate('/admin')
         } else {
-          await supabase.auth.signOut()
+          await dataClient.auth.signOut()
           setError('Access denied. This is the Admin login page. Students should use the Student login.')
         }
       } else {
         if (prof?.role !== 'admin') {
           navigate('/dashboard')
         } else {
-          await supabase.auth.signOut()
+          await dataClient.auth.signOut()
           setError('Access denied. This is the Student login page. Admins should use the Admin login.')
         }
       }

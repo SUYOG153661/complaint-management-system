@@ -6,14 +6,22 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview --port 5173"
+    "preview": "vite preview --port 5173",
+    "server": "node --env-file-if-exists=.env server/index.js",
+    "create-admin": "node --env-file-if-exists=.env scripts/create-mongo-admin.mjs",
+    "import:supabase": "node --env-file-if-exists=.env --env-file-if-exists=.env.migration scripts/import-supabase.mjs",
+    "test": "vitest run --environment jsdom"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.47.6",
+    "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
     "framer-motion": "^12.38.0",
     "heic2any": "^0.0.4",
     "lucide-react": "^1.11.0",
+    "mongodb": "^7.10.0",
+    "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",

@@ -45,6 +45,10 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
-    host: true
+    host: true,
+    proxy: {
+      '/api': 'http://127.0.0.1:3006',
+      '/socket.io': { target: 'http://127.0.0.1:3006', ws: true }
+    }
   }
 })

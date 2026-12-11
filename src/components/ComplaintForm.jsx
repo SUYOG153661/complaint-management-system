@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { supabase, BUCKET } from '../supabaseClient'
+import { dataClient, BUCKET } from '../dataClient'
 import { useAuth } from '../AuthContext'
 import { predictCategory, suggestPriority, improveDescription, generateDescription } from '../utils/ai'
 import { Sparkles, BrainCircuit, Wand2, MapPin, AlertTriangle, Mic, MicOff } from 'lucide-react'
@@ -29,7 +29,7 @@ export default function ComplaintForm({ onCreated }) {
     async function fetchCategories() {
       console.log('Fetching categories...')
       try {
-        const { data, error } = await supabase.from('categories').select('name').order('name')
+        const { data, error } = await dataClient.from('categories').select('name').order('name')
         console.log('Categories fetch result:', { data, error })
         
         if (error) {
@@ -170,7 +170,7 @@ export default function ComplaintForm({ onCreated }) {
           : Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
         const path = `${user.id}/${uuid}-${file.name}`
         
-        const { error: upErr, data: upData } = await supabase.storage.from(BUCKET).upload(path, file, { 
+        const { error: upErr, data: upData } = await dataClient.storage.from(BUCKET).upload(path, file, { 
           upsert: false,
           cacheControl: '3600'
         })
@@ -180,7 +180,7 @@ export default function ComplaintForm({ onCreated }) {
           throw new Error(`Upload failed: ${upErr.message}`)
         }
         
-        const { data } = supabase.storage.from(BUCKET).getPublicUrl(path)
+        const { data } = dataClient.storage.from(BUCKET).getPublicUrl(path)
         image_url = data.publicUrl
         console.log('File uploaded successfully, URL:', image_url)
       }
@@ -198,19 +198,19 @@ export default function ComplaintForm({ onCreated }) {
         image_url,
         status: 'Pending'
       }
-      let res = await supabase.from('complaints').insert(payload).select('*').single()
+      let res = await dataClient.from('complaints').insert(payload).select('*').single()
       if (res.error) {
         const msg = (res.error.message || '').toLowerCase()
         if (msg.includes('priority')) {
           delete payload.priority
-          res = await supabase.from('complaints').insert(payload).select('*').single()
+          res = await dataClient.from('complaints').insert(payload).select('*').single()
         }
       }
       if (res.error) {
         const msg2 = (res.error.message || '').toLowerCase()
         if (msg2.includes('complaints_category_check') || (msg2.includes('category') && msg2.includes('check'))) {
           payload.category = 'Other'
-          res = await supabase.from('complaints').insert(payload).select('*').single()
+          res = await dataClient.from('complaints').insert(payload).select('*').single()
         }
       }
       const data = res.data

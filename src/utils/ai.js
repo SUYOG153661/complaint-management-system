@@ -174,7 +174,7 @@ export const getAiResponse = (message, context = {}) => {
   }
 
   if (msg.includes('compare') || msg.includes('difference')) {
-    return "### ⚖️ Comparative Analysis\nGemini Pro Ultra features include:\n• **Multi-modal Support:** I can process text and (simulated) images.\n• **Deeper Context:** I remember your role as a " + role + ".\n• **Advanced Logic:** I use sentiment analysis to prioritize your requests.\n• **Real-time Sync:** I'm directly connected to the Supabase backend.";
+    return "### ⚖️ Comparative Analysis\nGemini Pro Ultra features include:\n• **Multi-modal Support:** I can process text and (simulated) images.\n• **Deeper Context:** I remember your role as a " + role + ".\n• **Advanced Logic:** I use sentiment analysis to prioritize your requests.\n• **Real-time Sync:** I'm directly connected to the ComplaintHub backend.";
   }
 
   if (msg.includes('help') || msg.includes('what can you do') || msg.includes('features')) {

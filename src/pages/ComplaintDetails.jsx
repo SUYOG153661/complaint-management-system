@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { supabase } from '../supabaseClient'
+import { dataClient } from '../dataClient'
 import { useAuth } from '../AuthContext'
 import { motion } from 'framer-motion'
 import { PhoneCall, MapPin, AlertTriangle, FileImage, FileText, Camera, X, Printer, Star, User, Clock, MessageSquare } from 'lucide-react'
@@ -34,7 +34,7 @@ export default function ComplaintDetails() {
       setLoading(true)
       try {
         // Fetch complaint
-        const { data: complaintData, error: complaintErr } = await supabase
+        const { data: complaintData, error: complaintErr } = await dataClient
           .from('complaints')
           .select('*, profiles(*)')
           .eq('id', id)
@@ -48,7 +48,7 @@ export default function ComplaintDetails() {
         setAssignedTo(complaintData.assigned_to)
 
         // Fetch timeline
-        const { data: timelineData, error: timelineErr } = await supabase
+        const { data: timelineData, error: timelineErr } = await dataClient
           .from('complaint_timeline')
           .select('*, profiles(*)')
           .eq('complaint_id', id)
@@ -57,7 +57,7 @@ export default function ComplaintDetails() {
 
         // Fetch admins for assignment dropdown
         if (isAdmin) {
-          const { data: adminsData, error: adminsErr } = await supabase
+          const { data: adminsData, error: adminsErr } = await dataClient
             .from('profiles')
             .select('id, name')
             .eq('role', 'admin')
@@ -118,16 +118,16 @@ export default function ComplaintDetails() {
           : Math.random().toString(36).substring(2, 15) + Date.now().toString(36)
         const path = `admin-attachments/${uuid}-${adminFile.name}`
         
-        const { error: uploadErr } = await supabase.storage.from('complaints').upload(path, adminFile)
+        const { error: uploadErr } = await dataClient.storage.from('complaints').upload(path, adminFile)
         if (uploadErr) {
           throw new Error(`Upload failed: ${uploadErr.message}`)
         }
         
-        const { data } = supabase.storage.from('complaints').getPublicUrl(path)
+        const { data } = dataClient.storage.from('complaints').getPublicUrl(path)
         admin_image_url = data.publicUrl
       }
       
-      const { error: err } = await supabase.from('complaints').update({ 
+      const { error: err } = await dataClient.from('complaints').update({ 
         admin_remark: reply, 
         admin_image_url: admin_image_url 
       }).eq('id', id)
@@ -138,13 +138,13 @@ export default function ComplaintDetails() {
         setItem(prev => ({ ...prev, admin_remark: reply, admin_image_url }))
         setAdminFile(null)
         setAdminFilePreview(null)
-        await supabase.from('complaint_timeline').insert({
+        await dataClient.from('complaint_timeline').insert({
           complaint_id: id,
           user_id: user.id,
           action: 'reply_added',
           details: 'Admin added a reply'
         })
-        const { data: newTimeline } = await supabase.from('complaint_timeline').select('*, profiles(*)').eq('complaint_id', id).order('created_at', { ascending: true })
+        const { data: newTimeline } = await dataClient.from('complaint_timeline').select('*, profiles(*)').eq('complaint_id', id).order('created_at', { ascending: true })
         setTimeline(newTimeline)
       }
     } catch (err) {
@@ -175,14 +175,14 @@ export default function ComplaintDetails() {
   async function handleStatusChange(newStatus) {
     try {
       const oldStatus = item.status
-      const { error } = await supabase
+      const { error } = await dataClient
         .from('complaints')
         .update({ status: newStatus })
         .eq('id', id)
       if (!error) {
         setItem(prev => ({ ...prev, status: newStatus }))
         // Add to timeline
-        await supabase.from('complaint_timeline').insert({
+        await dataClient.from('complaint_timeline').insert({
           complaint_id: id,
           user_id: user.id,
           action: 'status_changed',
@@ -191,7 +191,7 @@ export default function ComplaintDetails() {
           new_value: newStatus
         })
         // Re-fetch timeline to get the update
-        const { data: newTimeline } = await supabase.from('complaint_timeline').select('*, profiles(*)').eq('complaint_id', id).order('created_at', { ascending: true })
+        const { data: newTimeline } = await dataClient.from('complaint_timeline').select('*, profiles(*)').eq('complaint_id', id).order('created_at', { ascending: true })
         setTimeline(newTimeline)
       }
     } catch (e) {
@@ -202,10 +202,10 @@ export default function ComplaintDetails() {
   async function handleAssign() {
     try {
       const oldAssigned = item.assigned_to
-      const { error } = await supabase.from('complaints').update({ assigned_to: assignedTo }).eq('id', id)
+      const { error } = await dataClient.from('complaints').update({ assigned_to: assignedTo }).eq('id', id)
       if (!error) {
         setItem(prev => ({ ...prev, assigned_to: assignedTo }))
-        await supabase.from('complaint_timeline').insert({
+        await dataClient.from('complaint_timeline').insert({
           complaint_id: id,
           user_id: user.id,
           action: 'assigned',
@@ -213,7 +213,7 @@ export default function ComplaintDetails() {
           old_value: oldAssigned ? admins.find(a => a.id === oldAssigned)?.name : null,
           new_value: assignedTo ? admins.find(a => a.id === assignedTo)?.name : null
         })
-        const { data: newTimeline } = await supabase.from('complaint_timeline').select('*, profiles(*)').eq('complaint_id', id).order('created_at', { ascending: true })
+        const { data: newTimeline } = await dataClient.from('complaint_timeline').select('*, profiles(*)').eq('complaint_id', id).order('created_at', { ascending: true })
         setTimeline(newTimeline)
       }
     } catch (e) {
@@ -224,16 +224,16 @@ export default function ComplaintDetails() {
   async function handleRating() {
     setSubmittingRating(true)
     try {
-      const { error } = await supabase.from('complaints').update({ rating, feedback }).eq('id', id)
+      const { error } = await dataClient.from('complaints').update({ rating, feedback }).eq('id', id)
       if (!error) {
         setItem(prev => ({ ...prev, rating, feedback }))
-        await supabase.from('complaint_timeline').insert({
+        await dataClient.from('complaint_timeline').insert({
           complaint_id: id,
           user_id: user.id,
           action: 'rating_added',
           details: `User rated ${rating} stars${feedback ? ` with feedback: ${feedback}` : ''}`
         })
-        const { data: newTimeline } = await supabase.from('complaint_timeline').select('*, profiles(*)').eq('complaint_id', id).order('created_at', { ascending: true })
+        const { data: newTimeline } = await dataClient.from('complaint_timeline').select('*, profiles(*)').eq('complaint_id', id).order('created_at', { ascending: true })
         setTimeline(newTimeline)
       }
     } catch (e) {
